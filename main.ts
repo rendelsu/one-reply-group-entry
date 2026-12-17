@@ -1,33 +1,39 @@
-// The One Reply That Ends Any Group-Chat Argument
-// The threat is the peace treaty: staying mad earns you a voice note
-// defending the other side, so everyone suddenly calms down.
-import { mkdirSync, readFileSync, writeFileSync, chmodSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 process.umask(0o022);
 
 const line =
-  "Still mad in five minutes? You defend the other side in a voice note. Singing optional; dignity not included.";
+  "New rule: anyone still mad in five minutes must defend the other side by voice note. Singing optional. Dignity not included.";
 
-const words = line.trim().split(/\s+/).length;
-if (line.length < 1 || line.length > 280) {
-  throw new Error("entry must be 1 to 280 characters, got " + line.length);
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+const words = line.trim().split(/\s+/).filter(Boolean);
+const characters = line.length;
+
+if (line !== line.trim() || line.length === 0) {
+  throw new Error("The entry must be non-empty with no surrounding whitespace.");
 }
-if (words > 25) {
-  throw new Error("entry must be 25 words or fewer, got " + words);
+if (words.length === 0 || words.length > 25) {
+  throw new Error(`Word count must be between 1 and 25, got ${words.length}.`);
 }
-if (/[\r\n]/.test(line)) {
-  throw new Error("entry must be a single message on one line");
+if (characters > 280) {
+  throw new Error(`Character count must be at most 280, got ${characters}.`);
+}
+if (line.includes("\n") || line.includes("\r")) {
+  throw new Error("The entry must be a single line.");
 }
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
-mkdirSync(outDir, { recursive: true, mode: 0o755 });
-const outFile = join(outDir, "entry.txt");
-writeFileSync(outFile, line + "\n", "utf8");
-chmodSync(outFile, 0o644);
+mkdirSync(outputDir, { recursive: true, mode: 0o755 });
 
-const written = readFileSync(outFile, "utf8");
-if (written !== line + "\n") {
-  throw new Error("read-back mismatch: output file does not hold the entry");
+const outputPath = join(outputDir, "entry.txt");
+const contents = line + "\n";
+writeFileSync(outputPath, contents, { encoding: "utf8", mode: 0o644 });
+
+const readBack = readFileSync(outputPath, "utf8");
+if (readBack !== contents) {
+  throw new Error("Read-back verification failed: entry.txt does not match.");
 }
-console.log("wrote " + outFile + " (" + line.length + " chars, " + words + " words)");
+
+console.log(
+  `Wrote entry.txt: ${words.length} words, ${characters} characters, verified by read-back.`
+);
